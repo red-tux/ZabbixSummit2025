@@ -1,0 +1,78 @@
+---
+# tasks file for nb_data
+- name: Setup variables
+  ansible.builtin.set_fact:
+    extra_sections: {}
+    combined_custom_fields: {}
+    zbx_ifinfo: []
+  run_once: true
+
+- name: Lookup netbox sections
+  include_tasks:
+    file: lookup_loop.yml
+  loop: "{{ lookup_sections | dict2items }}"
+  loop_control:
+    loop_var: section_item
+  # run_once: true
+
+# - debug: var=extra_sections
+
+# - debug: msg="{{ lookup('ansible.builtin.varnames','custom.*') }}"
+- name: Merge custom_fields from host
+  ansible.builtin.set_fact:
+    combined_custom_fields: "{{ combined_custom_fields | combine({item.key: [item.value]}, recursive=true, list_merge='append_rp') }}"
+  loop: "{{ custom_fields | dict2items }}"
+  when:
+    - custom_fields is defined
+    - custom_fields | length > 0
+    - item.value != None
+
+- debug: var=combined_custom_fields
+
+- name: Generate zabbix interface data
+  vars:
+    sub_queries:
+      - "contains(not_null(custom_fields.zbxif,''),'{{ item_if_type.key }}')"
+      - "enabled"
+      - "not_null(ip_addresses)"
+    query_str: "interfaces[?{{ sub_queries | join(' && ') }}]"
+    if_data: "{{ hostvars[inventory_hostname] | json_query(query_str) }}"
+  # debug:
+  #   msg:
+  #     - "{{ query_str }}"
+  #     - "{{ if_data }}"
+  ansible.builtin.include_tasks:
+    file: zbx_if_loop.yml
+  loop: "{{ zbx_if_types | dict2items }}"
+  loop_control:
+    label: "{{ item_if_type.key }}"
+    loop_var: item_if_type
+  when: if_data | length > 0
+
+- debug: var=zbx_ifinfo
+# - vars:
+#     have_interfaces: "{{ zbx_ifinfo | length > 0 }}"
+#   debug: 
+#     msg:
+#       - "{{ have_interfaces }}" 
+#       - "{{ have_interfaces | ternary('list', 'empty') }}"
+
+- name: Create host in Zabbix
+  vars:
+    ansible_zabbix_auth_key: "{{ zbx_api_key }}"
+    ansible_zabbix_url_path: /
+    ansible_host: "{{ zbx_url }}"
+    ansible_network_os: community.zabbix.zabbix
+    ansible_connection: ansible.netcommon.httpapi
+    ansible_httpapi_use_ssl: false
+    ansible_httpapi_port: 80
+    l_have_interfaces: "{{ zbx_ifinfo | length > 0 }}"
+  community.zabbix.zabbix_host:
+    host_name: "{{ inventory_hostname }}"
+    host_groups: "{{ combined_custom_fields.zbxgrp | default(omit) }}"
+    link_templates: "{{ combined_custom_fields.zbxtmpl | default(omit) }}"
+    status: disabled
+    state: present
+    interfaces: "{{ zbx_ifinfo }}"
+  delegate_to: localhost
+  # when: l_have_interfaces

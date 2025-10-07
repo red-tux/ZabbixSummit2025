@@ -1,0 +1,5 @@
+api_keys.yml
+vault_pass
+.vscode
+.ansible
+netbox_inventory.yml

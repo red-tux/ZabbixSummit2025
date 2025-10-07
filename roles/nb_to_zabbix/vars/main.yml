@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: MIT-0
+---
+# lookup_dections dict denotes the API sections which should be retrieved
+# ansible_name is the inventory variable which will be used to lookup accumulated nb_data
+# like custom fields.
+lookup_sections:
+  platforms:
+    name: name
+    ansible_name: platforms
+  manufacturers:
+    name: name
+    ansible_name: manufacturers
+  device-types:
+    name: display
+    ansible_name: device_types
+  device-roles:
+    name: name
+    ansible_name: device_roles
+  sites:
+    name: name
+    ansible_name: sites
+
+zbx_if_types:
+  agent:
+    zbx_type: agent
+  snmpv1:
+    zbx_type: snmp
+    details:
+      community: public
+      version: 1
+  snmpv2:
+    zbx_type: snmp
+    details:
+      community: public
+      version: 2
+  snmpv3:
+    zbx_type: snmp
+    details:
+      version: 3
+

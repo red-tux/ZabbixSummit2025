@@ -1,0 +1,14 @@
+---
+- name: Configure Netbox Host in Zabbix
+  hosts: all
+  connection: local
+  gather_facts: false
+
+  # Vault contains variables
+  # zbx_url, zbx_api_key, netbox_url, netbox_token
+
+  vars_files:
+    - api_keys.yml
+
+  roles:
+    - nb_to_zabbix

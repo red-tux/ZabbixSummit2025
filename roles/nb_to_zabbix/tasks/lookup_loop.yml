@@ -1,0 +1,40 @@
+- name: Setup variable to hold section lookup
+  ansible.builtin.set_fact:
+    section_lookup: {}
+  run_once: true
+
+- name: "Lookup data for '{{ section_item.key }}'"
+  vars:
+    l_custom_fields: "{{ item.value.custom_fields | default({}) }}"
+    local_var:
+      tags: "{{ item.value.tags }}"
+      name: "{{ item.value[section_item.value.name] }}"
+      custom_fields: "{{ l_custom_fields }}"
+  ansible.builtin.set_fact:
+    section_lookup: "{{ section_lookup | combine({item.value.slug: local_var}) }}"
+  loop: "{{ query('netbox.netbox.nb_lookup', section_item.key, token=netbox_token, api_endpoint=netbox_url, validate_certs=false) }}"
+  loop_control:
+    label: "{{ item.value.slug }}"
+  run_once: true
+
+- name: Add section to extra_sections
+  ansible.builtin.set_fact:
+    extra_sections: "{{ extra_sections | combine({section_item.key: section_lookup}) }}"
+  run_once: true
+
+- name: Extract Custom fields
+  vars:
+    inv_var: "{{ section_item.value.ansible_name }}"
+    host_var_val: "{{ lookup('ansible.builtin.vars', inv_var) }}"
+  ansible.builtin.set_fact:
+    extracted_custom_fields: "{{ section_lookup[host_var_val | first].custom_fields }}"
+  when: "{{ inv_var }} is defined"
+
+- name: Merge custom_fields
+  ansible.builtin.set_fact:
+    combined_custom_fields: "{{ combined_custom_fields | combine({item.key: [item.value]}, recursive=true, list_merge='append_rp') }}"
+  loop: "{{ extracted_custom_fields | dict2items }}"
+  when: 
+    - extracted_custom_fields is defined 
+    - extracted_custom_fields | length > 0
+    - item.value != None

@@ -1,0 +1,20 @@
+---
+# - name: Debug
+#   debug:
+#     msg:
+#       - "{{ item_if_type.key }}"
+#       - "{{ if_data }}"
+
+- name: Append Interface details
+  vars:
+    local_if_info:
+      ip: "{{ (item.ip_addresses | first).address | ansible.utils.ipaddr('address') }}"
+      type: "{{ zbx_if_types[item_if_type.key].zbx_type }}"
+      useip: 1
+      main: 1
+      details: "{{ zbx_if_types[item_if_type.key].details | default(omit) }}"
+  ansible.builtin.set_fact:
+    zbx_ifinfo: "{{ zbx_ifinfo + [local_if_info] }}"
+  loop: "{{ if_data }}"
+  loop_control:
+    label: "{{(item.ip_addresses | first).address | ansible.utils.ipaddr('address') }}"
